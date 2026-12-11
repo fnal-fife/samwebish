@@ -143,6 +143,12 @@ class ClientCache:
         self.rucio_env_lock = threading.Lock()
         self.nthcall = 0
 
+    def redact(self, header):
+        res = header.copy()
+        if 'Authorization' in res:
+            res['Authorization'] = "[REDACTED]"
+        return res
+
     def get_scitoken(
         self,
         request: fastapi.Request,
@@ -154,7 +160,7 @@ class ClientCache:
         if self.nthcall > 10:
             self.clean_expired()
         # ------------
-        logger.debug(f"headers: {dict(request.headers)}")
+        logger.debug(f"headers: {self.redact(dict(request.headers))}")
         authheader = request.headers.get("Authorization", "")
         if not authheader:
             raise fastapi.HTTPException(401, "SciToken athentication required")

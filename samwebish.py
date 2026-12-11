@@ -241,7 +241,7 @@ class ClientCache:
     def getr_client(self, request: fastapi.Request):
         """get rucio Client for this client"""
         scitok = self.get_scitoken(request)
-        if not scitok in self.rccache or self.mccexp[scitok] < time.time():
+        if not scitok in self.rccache or self.rcexp[scitok] < time.time():
             username = self.get_username(scitok)
             # set token_file on client to /dev/null so we don't have to
             # track/clean up token_library files.

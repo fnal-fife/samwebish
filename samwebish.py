@@ -139,7 +139,8 @@ class ClientCache:
         # for get_username, below
         self.subj_user_re = re.compile("(.*)@fnal.gov")
         self.scope_user_re = re.compile("storage[^ ]*/users/([^ ]*)")
-        self.token_offset = len("Bearer ")
+        self.token_prefix = "Bearer "
+        self.token_offset = len(self.token_prefix)
         self.rucio_env_lock = threading.Lock()
         self.nthcall = 0
 
@@ -162,7 +163,7 @@ class ClientCache:
         # ------------
         logger.debug(f"headers: {self.redact(dict(request.headers))}")
         authheader = request.headers.get("Authorization", "")
-        if not authheader:
+        if not authheader or not authheader.startswith(self.token_prefix):
             raise fastapi.HTTPException(401, "SciToken athentication required")
         return authheader[self.token_offset :]
 

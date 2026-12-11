@@ -4,13 +4,14 @@
 """ Samwebish: API converter, lets SAM clients use MetaCat+DataDispatcher+Rucio """
 
 import base64
+import configparser
 import json
-
 from typing import Annotated, Any, Dict
 import logging
 import os
 import os.path
 import re
+import sys
 import threading
 import time
 import traceback
@@ -128,6 +129,10 @@ class ClientCache:
     """
 
     def __init__(self):
+        self.cfg = configparser.ConfigParser()
+        if not os.environ.get("SAMWEBISH_CONFIG",""):
+            os.environ["SAMWEBISH_CONFIG"] = "./samwebish.ini"
+        self.cfg.read(os.environ["SAMWEBISH_CONFIG"])
         self.mcccache = {}
         self.mccexp = {}
         self.ddccache = {}
@@ -137,8 +142,8 @@ class ClientCache:
         self.rrpccache = {}
         self.rrpcexp = {}
         # for get_username, below
-        self.subj_user_re = re.compile("(.*)@fnal\\.gov$")
-        self.scope_user_re = re.compile("storage[^ ]*/users/([^ ]*)")
+        self.subj_user_re = re.compile(self.cfg.get("samwebish","subj_user_re"))
+        self.scope_user_re = re.compile(self.cfg.get("samwebish","scope_user_re"))
         self.token_prefix = "Bearer "
         self.token_offset = len(self.token_prefix)
         self.rucio_env_lock = threading.Lock()
@@ -192,12 +197,12 @@ class ClientCache:
 
         # pylint: disable=logging-fstring-interpolation
         decoded = self.cheap_decode_token(scitok)
-        logger.info(f'checking subject: {decoded.get("sub","")')
+        logger.info(f'checking subject: {decoded.get("sub","")}')
         m = self.subj_user_re.match(decoded.get("sub",""))
         if m:
             logger.info(f"Returning: {m.group(1)}")
             return m.group(1)
-        logger.info(f'checking scope: {decoded.get("scope"],"")')
+        logger.info(f'checking scope: {decoded.get("scope","")}')
         m = self.scope_user_re.search(decoded.get("scope",""))
         if m:
             logger.info(f"Returning: {m.group(1)}")
@@ -316,24 +321,30 @@ class ClientCache:
                 del self.rrpccache[tok]
 
 
-client_cache = ClientCache()
 
 
 # pylint: disable = too-few-public-methods
 class ClientCacheMixin:
     """mixin to share a client cache"""
 
+    client_cache = None
+
     def __init__(self):
         """initialize"""
-        self.client_cache = client_cache
+
+        if not ClientCacheMixin.client_cache:
+             # there can be only one!
+             ClientCacheMixin.client_cache = ClientCache()
+
+        self.client_cache = ClientCacheMixin.client_cache
         # self.namespace = "sam"
         # for testing:
-        self.namespace = "mengel"
-        self.default_dataset = "mengel:all"
-        self.mcc = MetadataConverter(experiment=os.environ.get("SAM_EXPERIMENT", ""))
+        self.namespace = self.client_cache.cfg.get("samwebish","namespace")
+        self.default_dataset = self.client_cache.cfg.get("samwebish","default_dataset")
+        self.mcc = MetadataConverter(self.client_cache.cfg.get("samwebish","experiment",fallback=os.environ.get("SAM_EXPERIMENT", "")))
         # pylint: disable = fixme
         # XXX needs to come from config...
-        self.base = f"https://{os.uname().nodename}:8483"
+        self.base = self.client_cache.cfg.get("samwebish","base_url", fallback=f"https://{os.uname().nodename}:8483")
 
 
 # =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=

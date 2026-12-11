@@ -341,7 +341,9 @@ class ClientCacheMixin:
         # for testing:
         self.namespace = self.client_cache.cfg.get("samwebish","namespace")
         self.default_dataset = self.client_cache.cfg.get("samwebish","default_dataset")
-        self.mcc = MetadataConverter(self.client_cache.cfg.get("samwebish","experiment",fallback=os.environ.get("SAM_EXPERIMENT", "")))
+        experiment=self.client_cache.cfg.get("samwebish","experiment",fallback=os.environ.get("SAM_EXPERIMENT", ""))
+        assert(experiment)
+        self.mcc = MetadataConverter(experiment)
         # pylint: disable = fixme
         # XXX needs to come from config...
         self.base = self.client_cache.cfg.get("samwebish","base_url", fallback=f"https://{os.uname().nodename}:8483")

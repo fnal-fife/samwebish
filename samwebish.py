@@ -171,7 +171,7 @@ class ClientCache:
 
         if scitok:
             tp = scitok.split(".")
-            return json.loads(base64.b64decode(tp[1] + "==", altchars="_-"))
+            return json.loads(base64.b64decode(tp[1] + "==", altchars="-_"))
         return {"sub": "", "scope": ""}
 
     def get_username(self, scitok):

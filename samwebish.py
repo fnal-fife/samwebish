@@ -158,8 +158,9 @@ class ClientCache:
         # ------------
         # all the get methods call here, so clean expired entries every so often
         self.nthcall += 1
-        if self.nthcall > 10:
+        if self.nthcall > 100:
             self.clean_expired()
+            self.nthcall = 0
         # ------------
         logger.debug(f"headers: {self.redact(dict(request.headers))}")
         authheader = request.headers.get("Authorization", "")

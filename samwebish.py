@@ -137,7 +137,7 @@ class ClientCache:
         self.rrpccache = {}
         self.rrpcexp = {}
         # for get_username, below
-        self.subj_user_re = re.compile("(.*)@fnal.gov")
+        self.subj_user_re = re.compile("(.*)@fnal\\.gov$")
         self.scope_user_re = re.compile("storage[^ ]*/users/([^ ]*)")
         self.token_prefix = "Bearer "
         self.token_offset = len(self.token_prefix)
@@ -190,15 +190,14 @@ class ClientCache:
         # into backend services...
 
         # pylint: disable=logging-fstring-interpolation
-        logger.info(f"get_username: {scitok=}")
         decoded = self.cheap_decode_token(scitok)
-        logger.info(f'checking subject: {decoded["sub"]}')
-        m = self.subj_user_re.match(decoded["sub"])
+        logger.info(f'checking subject: {decoded.get("sub","")')
+        m = self.subj_user_re.match(decoded.get("sub",""))
         if m:
             logger.info(f"Returning: {m.group(1)}")
             return m.group(1)
-        logger.info(f'checking scope: {decoded["scope"]}')
-        m = self.scope_user_re.search(decoded["scope"])
+        logger.info(f'checking scope: {decoded.get("scope"],"")')
+        m = self.scope_user_re.search(decoded.get("scope",""))
         if m:
             logger.info(f"Returning: {m.group(1)}")
             return m.group(1)

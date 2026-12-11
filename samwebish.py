@@ -431,7 +431,7 @@ class Definitions(ClientCacheMixin):
         res = client.get_named_query(self.namespace, defname)
         logger.info(f"got {res=} for {defname=}")
         md = res.get("metadata",{}) 
-        dims = md.get("SAM_dims"], res["source"])
+        dims = md.get("SAM_dims", res["source"])
         if format == "plain":
             res = f"""
 Definition Name: {defname}

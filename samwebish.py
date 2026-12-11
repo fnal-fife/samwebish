@@ -1010,6 +1010,8 @@ class Projects(ClientCacheMixin):
         if project_id not in self.project_finished:
             ddclient = self.client_cache.getdd_client(request)
             ddclient.cancel_project(project_id)
+            if project_id in self.last_process_file:
+                del self.last_process_file[process_id]
         return ""
 
     # same function for project or process status, which is a put
@@ -1133,7 +1135,7 @@ class Api(ClientCacheMixin):
         self, request: fastapi.Request, experiment: MWordP, dims, format="plain"
     ):
         """list files returned by a query"""
-        return Files.list(experiment, dims, format, request)
+        return Files.list(self, request, experiment, dims)
 
     @router.get(
         "/sam/{experiment}/api/locateFile", response_class=fastapi.responses.PlainTextResponse

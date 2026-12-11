@@ -128,6 +128,8 @@ class ClientCache:
     """
 
     def __init__(self):
+        self.cfg = configparser.ConfigParser()
+        self.cfg.read(os.environ["SAMWEBISH_CONFIG"])
         self.mcccache = {}
         self.mccexp = {}
         self.ddccache = {}
@@ -137,8 +139,8 @@ class ClientCache:
         self.rrpccache = {}
         self.rrpcexp = {}
         # for get_username, below
-        self.subj_user_re = re.compile("(.*)@fnal\\.gov$")
-        self.scope_user_re = re.compile("storage[^ ]*/users/([^ ]*)")
+        self.subj_user_re = re.compile(self.cfg.get("samwebish","subj_user_re"))
+        self.scope_user_re = re.compile(self.cfg.get("samwebish","scope_user_re"))
         self.token_prefix = "Bearer "
         self.token_offset = len(self.token_prefix)
         self.rucio_env_lock = threading.Lock()
@@ -328,12 +330,12 @@ class ClientCacheMixin:
         self.client_cache = client_cache
         # self.namespace = "sam"
         # for testing:
-        self.namespace = "mengel"
-        self.default_dataset = "mengel:all"
-        self.mcc = MetadataConverter(experiment=os.environ.get("SAM_EXPERIMENT", ""))
+        self.namespace = self.client_cache.cfg.get("samwebish","namespace")
+        self.default_dataset = self.client_cache.cfg.get("samwebish","default_dataset")
+        self.mcc = MetadataConverter(self.client_cache.cfg.get("samwebish","experiment",fallback=os.environ.get("SAM_EXPERIMENT", "")))
         # pylint: disable = fixme
         # XXX needs to come from config...
-        self.base = f"https://{os.uname().nodename}:8483"
+        self.base = self.client_cache.cfg.get("samwebish","base_url", fallback=f"https://{os.uname().nodename}:8483")
 
 
 # =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
@@ -1218,5 +1220,11 @@ app.include_router(router)
 
 if __name__ == "__main__":
     import uvicorn
+
+    if sys.argv[1] == "-c":
+        os.environ["SAMWEBISH_CONFIG"] = sys.argv[2]
+
+    if not os.environ.get("SAMWEBISH_CONFIG",""):
+        os.environ["SAMWEBISH_CONFIG"] = "./samwebish.ini"
 
     uvicorn.run(app, host="0.0.0.0", port=8000)

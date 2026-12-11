@@ -1,0 +1,7 @@
+[samwebish]
+experiment: hypot
+base_url https://host.some.domain:port
+namespace: "def_namespace"
+default_dataset: "def_namespace:all"
+subj_user_re: "(.*)@some\\.domain$"
+scope_user_re:  "storage[^ ]*/users/([^ ]*)")

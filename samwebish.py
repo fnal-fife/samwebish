@@ -410,7 +410,7 @@ class Definitions(ClientCacheMixin):
         """Create a SAM Definition == MetaCat named_query"""
         client = self.client_cache.getmc_client(request)
         mq = SAM_query_to_MetaCat(dims)
-        client.create_named_query(self.namespace, defname, mq)
+        client.create_named_query(self.namespace, defname, mq, metadata={"SAM_dims":dims})
 
     @router.delete(
         "/sam/{experiment}/api/definitions/name/{defname}",
@@ -430,6 +430,8 @@ class Definitions(ClientCacheMixin):
         client = self.client_cache.getmc_client(request)
         res = client.get_named_query(self.namespace, defname)
         logger.info(f"got {res=} for {defname=}")
+        md = res.get("metadata",{}) 
+        dims = md.get("SAM_dims"], res["source"])
         if format == "plain":
             res = f"""
 Definition Name: {defname}
@@ -437,7 +439,7 @@ Definition Name: {defname}
   Creation Date: {time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(res['created_timestamp']))}
        Username: {res['creator']}
           Group: None
-     Dimensions: {res['source']}"""
+     Dimensions: {dims}"""
         else:
             res = json.dumps(res)
 

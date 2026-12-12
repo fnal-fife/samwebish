@@ -8,6 +8,7 @@ def convert_noop(x, md=None):
     """identity function -- no conversion"""
     return x
 
+
 # pylint: disable=unused-argument
 def convert_date_mc_sam(date, md):
     """date format convert metacat to sam"""
@@ -32,7 +33,7 @@ def convert_checksums_sam_mc(checksums):
 
 # pylint: disable=unused-argument
 def convert_checksums_mc_sam(checksums, md):
-    """ special case: checksum conversion """
+    """special case: checksum conversion"""
     res = []
     for ctype in checksums:
         res.append(f"{ctype}:{checksums[ctype]}")
@@ -149,9 +150,9 @@ class MetadataConverter:
                 "metadata:rse.last_event": "dh.last_event",
                 "metadata:rse.nevent": "event_count",
                 "metadata:gen.count": "dh.gencount",
-                "metadata:app.family": "family",
-                "metadata:app.name": "name",
-                "metadata:app.version": "version",
+                "metadata:app.family": "application:family",
+                "metadata:app.name": "application:name",
+                "metadata:app.version": "application:version",
                 # not mentioned in spreadsheet, but present in sampled files
                 "metadata:job.cpu": "job.cpu",
                 "metadata:job.disk": "job.disk",
@@ -175,9 +176,9 @@ class MetadataConverter:
                 "metadata:core.file_type": "file_type",
                 "metadata:core.content_status": "content_status",
                 "metadata:core.event_count": "event_count",
-                "metadata:app.family": "family",
-                "metadata:app.name": "name",
-                "metadata:app.version": "version",
+                "metadata:app.family": "application:family",
+                "metadata:app.name": "application:name",
+                "metadata:app.version": "application:version",
                 "metadata:core.runs": "runs",
             },
             "dune": {
@@ -225,9 +226,9 @@ class MetadataConverter:
                 "metadata:core.last_event_number": "last_event",
                 "metadata:core.run_type": "run_type",
                 "metadata:core.runs": "runs",
-                "metadata:core.application:family": "family",
-                "metadata:core.application:name": "name",
-                "metadata:core.application:version": "version",
+                "metadata:core.application.family": "application:family",
+                "metadata:core.application.name": "application:name",
+                "metadata:core.application.version": "application:version",
                 "metadata:dune.campaign": "DUNE.campaign",
                 "metadata:dune.creator": "DUNE.creator",
                 "metadata:dune.requestid": "DUNE.requestid",
@@ -326,15 +327,21 @@ class MetadataConverter:
     def build_inverse(self):
         """build the inverse mapping from the forward one"""
         self.conversion_sam_mc = {}
-        for k in self.conversion_mc_sam: # pylint: disable=consider-using-dict-items
+        for k in self.conversion_mc_sam:  # pylint: disable=consider-using-dict-items
             self.conversion_sam_mc[k] = {}
-            for k2,v in self.conversion_mc_sam[k].items():
+            for k2, v in self.conversion_mc_sam[k].items():
                 self.conversion_sam_mc[k][v] = k2
 
     def convert_all_sam_mc(self, md, namespace, prune=True):
-        """ convert full metadata SAM -> MetaCat """
+        """convert full metadata SAM -> MetaCat"""
         res = {"namespace": namespace, "metadata": {}}
         for k, v in md.items():
+            if k == "application" and isinstance(v, dict):
+                for k2, v2 in v.items():
+                    ck = self.conversion_sam_mc[self.experiment]["application:" + k2]
+                    ck = ck.replace("metadata:", "")
+                    res["metadata"][ck] = converter(v2)
+
             if not k in self.conversion_sam_mc[self.experiment]:
                 if k.find(".") == -1 or prune:
                     continue
@@ -358,14 +365,13 @@ class MetadataConverter:
             if ck.startswith("metadata:"):
                 ck = ck.replace("metadata:", "")
                 res["metadata"][ck] = converter(v)
-            else:
-                res[ck] = converter(v)
+            res[ck] = converter(v)
 
         return res
 
     # pylint: disable = too-many-branches
     def convert_all_mc_sam(self, md, prune=True):
-        """ convert full metadata MetaCat -> SAM """
+        """convert full metadata MetaCat -> SAM"""
         res = {}
         for k, v in md.items():
             if not k:
@@ -397,6 +403,69 @@ class MetadataConverter:
                 ck = self.conversion_mc_sam[self.experiment]["metadata:" + k]
             if ck == "runs":
                 converter = convert_runs_mc_sam
-            if not ck == "run_type":
+            if ck.startswith("application:"):
+                ck = ck.replace("application:", "")
+                if not "application" in res:
+                    res["application"] = {}
+                res["application"][ck] = converter(v)
+            elif not ck == "run_type":
                 res[ck] = converter(v, md)
         return res
+
+
+def main():
+    import argparse
+    import json
+    import sys
+    import os
+
+    parser = argparse.ArgumentParser(
+        prog="metadata_converter",
+        description="convet SAM metadata to MetaCat (or vice versa)",
+    )
+    parser.add_argument("--namespace", default="")
+    parser.add_argument(
+        "--mdp_only",
+        action="store_true",
+        default=False,
+        help="just metadata and parents subdict without braces",
+    )
+    parser.add_argument(
+        "--mc_sam", action="store_true", default=False, help="convert from MetaCat to SAM"
+    )
+    parser.add_argument(
+        "--sam_mc",
+        action="store_false",
+        dest="mc_sam",
+        help="convert from SAM to MetaCat (default)",
+    )
+    parser.add_argument(
+        "-e",
+        "--experiment",
+        default=os.environ.get("GROUP", os.environ.get("EXPERIMENT", "unknown")),
+        help="Experiment convention to use",
+    )
+    args = parser.parse_args()
+
+    if not args.mc_sam and not args.namespace and not args.mdp_only:
+        parser.error("When migrating SAM to Metact, --namespace is required")
+
+    mc = MetadataConverter(args.experiment)
+
+    if args.namespace:
+        g_experiment = args.namespace
+
+    input = json.load(sys.stdin)
+    if args.mc_sam:
+        res = mc.convert_all_mc_sam(input)
+    else:
+        res = mc.convert_all_sam_mc(input, args.namespace)
+    if args.mdp_only:
+        print("metadata='", json.dumps(res["metadata"]).strip("{} \n"), "'", sep="")
+        print("parents='", json.dumps(res.get("parents", [])).strip("{} \n"), "'", sep="")
+    else:
+        json.dump(res, sys.stdout)
+
+
+if __name__ == "__main__":
+    main()

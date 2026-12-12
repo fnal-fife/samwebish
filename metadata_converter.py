@@ -68,7 +68,7 @@ def convert_runs_mc_sam(runs, md):
     mysubruns = md["metadata"].get("core.runs_subruns", [])
     srcount = 0
     for r in runs:
-        rn = r
+        rn = r / m
         if srcount < len(mysubruns):
             sr = mysubruns[srcount] % m
         else:

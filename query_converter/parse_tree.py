@@ -1298,12 +1298,19 @@ class MetaCatTransformer(ParseTreeTransformer):
             # two parter:
             # 1) save term for argument to data_dispatcher filter
             # 2) have as base files from snapshot for the project
-            node.value = node.value.replace("+","_")
+            
             self.modified = True
             self.proj_id_term = node
-            node2 = DimNode(node.dim, "=", "for_project_" + str(node.value))
-            logging.debug(f"snapshot dim pushed up: {repr(node)}")
-            self.snapshot_terms.append(node2)
+            if isinstance(node.value, list):
+                node.value = [x.replace("+","_") for x in node.value]
+                vlist = node.value
+            else:
+                node.value = node.value.replace("+","_")
+                vlist = [node.value]
+            for v in vlist:
+                node2 = DimNode(node.dim, "=", "for_project_" + str(v))
+                logging.debug(f"snapshot dim pushed up: {repr(node)}")
+                self.snapshot_terms.append(node2)
             return None
 
         if node.dim in self.proj_dims:

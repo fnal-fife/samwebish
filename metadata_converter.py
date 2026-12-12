@@ -99,8 +99,11 @@ def convert_parents_mc_sam(parents, md):
     res = []
     for i in parents:
         d = {"file_name": i["name"]}
-        if str(int(i.get("fid", "0"))) == i.get("fid", "y"):
-            d["file_id"] = int(i["fid"])
+        try:
+            if str(int(i.get("fid", "0"))) == i.get("fid", "y"):
+                d["file_id"] = int(i["fid"])
+        except ValueError:
+            pass
         res.append(d)
     return res
 

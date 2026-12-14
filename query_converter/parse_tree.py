@@ -983,16 +983,31 @@ class IsRelativeOfNode(NegatableNode):
         return hash((self.relation, self.subtree, self.negated))
 
     def meta_render(self):
-        if self.subtree:
-            yield {"ischildof": "children", "isparentof": "parents"}[self.relation]
-            yield "("
+        
+        if not self.subtree:
+            return
+
+        multigenmap =  {"isancestorof":"isparentof", "isdescendantof": "ischildof"}
+        if self.relation in multigenmap:
+            self.relation = multigenmap[self.relation]
+            depth = 4
+        else:
+            depth = 1
+            
+        for i in range(1,depth+1):
+            if i > 1:
+                yield "union"
+            for j in range(i):
+                yield {"ischildof": "children", "isparentof": "parents"}[self.relation]
+                yield "("
             if not is_set_level_node(self.subtree):
                 yield "files where"
             r = self.subtree.meta_render()
             if r:
                 for t in r:
                     yield t
-            yield " )"
+            for j in range(i):
+                yield " )"
 
     def render(self):
         if self.negated:

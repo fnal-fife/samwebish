@@ -720,7 +720,7 @@ class DimNode(NegatableNode):
 
 
         elif isinstance(self.value, NodeBase):
-            val = self.value.render()
+            val = self.value.meta_render()
         else:
             val = [_meta_quote_value(self.value)]
 
@@ -729,7 +729,7 @@ class DimNode(NegatableNode):
         else:
             op = self.op
 
-        if isinstance(self.value, list) and op == "=":
+        if (isinstance(self.value, list) or isinstance(self.value, RangeNode)) and op == "=":
             op = "in"
 
         if isinstance(self.value, str) and  "%" in self.value and op == "=":
@@ -809,7 +809,7 @@ class RangeNode(NodeBase):
         yield "%s-%s" % (_quote_value(self.first), _quote_value(self.last))
 
     def meta_render(self):
-        yield "%s-%s" % (_quote_value(self.first), _quote_value(self.last))
+        yield "%s:%s" % (_quote_value(self.first), _quote_value(self.last))
 
 
 class DefinitionNode(NodeBase):

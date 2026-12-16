@@ -690,6 +690,7 @@ class DimNode(NegatableNode):
         name = re.sub("^(family|version)$", "core.application.\\1", name)
 
         # map file_name, file_size
+        name = re.sub("^user$", "creator", name)
         name = re.sub("^file_(name|size)$", "\\1", name)
         name = re.sub("^(create|update)_date$", "\\1d_timestamp", name)
         # this one is a parameter to the project filter, so don't dot-ify it
@@ -913,6 +914,8 @@ class MetaFilterNode(NodeBase):
         yield "("
         if self.filter_param_nodes:
             for t in self.filter_param_nodes.meta_render():
+                if t in ("~", "in"):
+                    t = "="
                 yield t
         sep = ''
         if self.filter_int_values:
@@ -994,9 +997,11 @@ class IsRelativeOfNode(NegatableNode):
         else:
             depth = 1
             
+        if depth > 1:
+            yield "union ("
         for i in range(1,depth+1):
             if i > 1:
-                yield "union"
+                yield ","
             for j in range(i):
                 yield {"ischildof": "children", "isparentof": "parents"}[self.relation]
                 yield "("
@@ -1008,6 +1013,8 @@ class IsRelativeOfNode(NegatableNode):
                     yield t
             for j in range(i):
                 yield " )"
+        if depth > 1:
+            yield ")"
 
     def render(self):
         if self.negated:
@@ -1096,6 +1103,7 @@ class MetaCatTransformer(ParseTreeTransformer):
             "def_snapshot",
             "snapshot_id",
             "snapshot_for_project_name",
+            "snapshot_for_project_id",
             "dataset_def_name_newest_snapshot",
         }
 
@@ -1252,7 +1260,7 @@ class MetaCatTransformer(ParseTreeTransformer):
             node = WithNode( node.nodes[0], {"offset":low, "limit":nvals})
             return self.visit(node)
 
-        setconvert = any([ isinstance(n, SetNode) for n in node.nodes])
+        setconvert = any([ is_set_level_node(n) for n in node.nodes])
         if setconvert:
             node = SetNode("union" if node.negated else "intersection", *node.nodes )
             return self.visit(node)
@@ -1278,7 +1286,7 @@ class MetaCatTransformer(ParseTreeTransformer):
             return node
 
     def visit_OrNode(self, node):
-        setconvert = any([ isinstance(n, SetNode) for n in node.nodes])
+        setconvert = any([ is_set_level_node(n) for n in node.nodes])
 
         if setconvert:
             node = SetNode("intersection" if node.negated else "union", *node.nodes )
@@ -1431,7 +1439,7 @@ class MetaCatTransformerPart2(ParseTreeTransformer):
         for rep in range(4):
             for i  in range(len(node.nodes)):
                 # collapse union( union (...)) etc
-                if isinstance(node.nodes[i], SetNode) and node.nodes[i].op == node.op:
+                if is_set_level_node(node.nodes[i]) and hasattr(node.nodes[i],'op') and  node.nodes[i].op == node.op:
                     self.modified = True
                     node.nodes.extend(node.nodes[i].nodes)
                     del node.nodes[i] 
